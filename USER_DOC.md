@@ -57,3 +57,17 @@ Start with `make bonus` and allow WordPress to initialize. Use `make bonus-check
 - [Status](https://skawakam.42.fr/status) reports whether each internal port accepts TCP connections. A false result produces HTTP 503. This does not verify database logins or page content.
 - The WordPress Redis plugin caches objects automatically. Check its status under Settings → Redis.
 - On the VM, use an FTP client with explicit TLS, passive mode, host skawakam.42.fr, port 2121, user publisher and secrets/ftp_password.txt. Verify the same certificate as HTTPS. The FTP root is the WordPress uploads directory. A transferred file does not automatically create a Media Library record.
+
+### 追加サービスの動作確認
+
+VMのリポジトリ直下で `make bonus` → `make ps` → `make bonus-check` の順に実行する。8サービスが起動し、`Status: Connected` と `HTTPS 200` が出たら、次の操作で各機能を確認する。
+
+| サービス | 操作と期待する結果 |
+| --- | --- |
+| Redis | WordPress管理画面の「設定」→「Redis」で接続状態が `Connected`、オブジェクトキャッシュが有効になっている。 |
+| 静的サイト | [Portfolio](https://skawakam.42.fr/portfolio) にプロフィールが表示される。 |
+| Adminer | [Adminer](https://skawakam.42.fr/adminer/) に上記のDBユーザーでログインし、`wp_posts` を開く。WordPressで編集した固定ページのタイトルを探す。 |
+| FTPS | VMから `check.txt` をアップロードし、[アップロードしたファイル](https://skawakam.42.fr/wp-content/uploads/check.txt) を開く。確認後はFTPクライアントでテストファイルを削除する。 |
+| 監視サービス | [Status](https://skawakam.42.fr/status) で7項目がすべて `true` になっている。障害時の表示は[監視の確認手順](DEV_DOC.md#bonus-checks)を参照。 |
+
+基本の3サービスへ戻すには `make` を実行する。投稿と画像は両構成で共有される。

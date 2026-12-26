@@ -159,3 +159,32 @@ NGINX proxies /portfolio, /status and /adminer/ over the Docker bridge. The moni
 docker compose -f srcs/docker-compose.yml -f srcs/bonus.yml ps
 docker compose -f srcs/docker-compose.yml -f srcs/bonus.yml logs --tail 20 redis ftp
 ```
+
+<a id="bonus-checks"></a>
+### 追加サービスの構成と動作確認
+
+`make bonus` は [基本構成](srcs/docker-compose.yml) に [追加構成](srcs/bonus.yml) を重ねる。WordPressはRedis用のビルド段階に切り替わり、NGINXは[追加ルート](srcs/requirements/nginx/conf/bonus.inc)を読み込む。起動後は `make bonus-check` と[ブラウザでの確認](USER_DOC.md#追加サービスの動作確認)を行う。
+
+| サービス | 仕組みと確認箇所 |
+| --- | --- |
+| [Redis](srcs/requirements/bonus/redis/start.sh) | WordPressが繰り返し使うオブジェクトをメモリに保持し、DBへの問い合わせを減らす。`make bonus-check` はWP-CLIからRedisへの接続を確認する。 |
+| [FTPS](srcs/requirements/bonus/ftp/server.py) | 制御とデータの両方でTLSを要求する。FTPユーザーのルートはWordPressと共有するボリュームの `wp-content/uploads`。VM内で転送後に下のコマンドで同じファイルを確認する。 |
+| [静的サイト](srcs/requirements/bonus/static/index.html) | NGINXが `/portfolio` を `static:80` に転送する。HTMLとCSSだけで配信でき、PHPやDBの処理は不要。 |
+| [Adminer](srcs/requirements/bonus/adminer/Dockerfile) | NGINXが `/adminer/` を `adminer:8080` に転送する。Adminerは内部ネットワークから `mariadb` に接続する。 |
+| [監視サービス](srcs/requirements/bonus/monitor/monitor.py) | 起動中でも接続を受け付けないサービスを特定するため、リクエストごとに他の7サービスのTCPポートを調べる。Dockerソケットへのアクセスは不要。DB認証やページ内容は別途確認する。 |
+
+FTPSで転送したファイルをWordPress側から読み取る。
+
+```sh
+docker compose -f srcs/docker-compose.yml exec wordpress cat /var/www/html/wp-content/uploads/check.txt
+```
+
+監視の動作を試すには、ポートフォリオを一時停止できるときに次を実行する。停止中に `/status` を再読み込みすると `static` が `false` になり、HTTP 503が返る。再開後は全項目が `true` に戻り、HTTP 200になる。
+
+```sh
+bonus() { docker compose -f srcs/docker-compose.yml -f srcs/bonus.yml "$@"; }
+bonus stop static
+# Reload /status in the browser.
+bonus start static
+make bonus-check
+```
