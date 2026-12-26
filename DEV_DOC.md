@@ -54,6 +54,101 @@ docker compose -f srcs/docker-compose.yml exec mariadb mariadb -u root
 
 To verify persistence, create a draft and upload an image, run `make down`, then `make` and check both in the dashboard. Avoid `down -v` because it removes named volumes. Back up both volumes with services stopped and save the associated secrets separately. A fresh VM creates a new site unless you restore data. The WordPress image seeds an empty site directory. Rebuilding it alone does not upgrade a populated site.
 
+<a id="service-checks"></a>
+## サービス構成と動作確認
+
+### 1. 初回起動とヘルスチェック
+
+[VMの準備](#prepare-a-dedicated-vm) でDockerの保存先を設定したら、リポジトリのルートで次を実行する。
+
+```sh
+git log -1 --oneline
+docker info --format '{{.DockerRootDir}}'
+make
+make ps
+make check
+make check-storage
+```
+
+- `make` は [setup.sh](srcs/tools/setup.sh) で不足している設定・パスワード・証明書を生成し、Composeでイメージをビルドして起動する。初回はWordPressのインストール完了を待つ。
+- `make ps` で3サービスが起動し、VM側に公開されるのはNGINXの443番だけ。起動途中でチェックに失敗したら `make logs` で各サービスのログを読む。
+- `make check` でNGINXの設定、WordPressのユーザーと権限、HTTPSの応答を確認する。最後は `HTTPS 200`。ブラウザからの名前解決は[別途確認する](USER_DOC.md#site-checks)。
+- `make check-storage` で両方の保存先が `/home/skawakam/data/` 配下にあることを確認する。
+
+### 2. HTTPSリクエストの処理経路
+
+| 区間 | 何が起きるか | 設定を見る場所 |
+| --- | --- | --- |
+| ブラウザ → NGINX | 443番でTLSを処理し、画像などの静的ファイルを共有ボリュームから読み取る。 | [NGINX設定](srcs/requirements/nginx/conf/default.conf) の `listen` と `root` |
+| NGINX → WordPress | PHPの実行をFastCGIで `wordpress:9000` に依頼する。PHP-FPMが9000番で待ち受ける。 | [送信先](srcs/requirements/nginx/conf/default.conf) の `fastcgi_pass` と [受信側](srcs/requirements/wordpress/conf/zz-inception.conf) の `listen` |
+| WordPress → MariaDB | Composeが渡す `MYSQL_HOST=mariadb` をWP-CLIが初期設定時に `DB_HOST` として保存する。DBの接続先は `mariadb:3306`。 | [Compose](srcs/docker-compose.yml) と [WordPress起動スクリプト](srcs/requirements/wordpress/tools/entrypoint.sh) の `--dbhost` |
+
+以下のコマンドは同じターミナルで実行する。`dc` はこのシェルだけで使えるComposeの省略形。
+
+```sh
+dc() { docker compose -f srcs/docker-compose.yml "$@"; }
+dc ps
+docker network inspect inception_inception | grep '"Name"'
+dc exec nginx getent hosts wordpress
+dc exec wordpress printenv MYSQL_HOST
+dc exec nginx grep ssl_protocols /etc/nginx/sites-enabled/default
+```
+
+- 3サービスが同じブリッジネットワークに参加し、DockerのDNSがサービス名を現在のIPに変換する。コンテナを作り直してIPが変わっても、同じ名前で接続できる。
+- サイト設定の `ssl_protocols TLSv1.2 TLSv1.3;` と実際の通信を照合する。次のテストはVM内で実行する。各バージョンで `200`、HTTPの80番は接続失敗が期待値。古いTLSでクライアント側に `no protocols available` が出た場合、サーバーの拒否を実証したことにはならない。
+
+```sh
+domain=$(sed -n 's/^DOMAIN_NAME=//p' srcs/.env)
+for v in 1.2 1.3; do
+    curl --noproxy '*' --resolve "$domain:443:127.0.0.1" --cacert "secrets/$domain.crt" \
+        --tlsv"$v" --tls-max "$v" -sS -o /dev/null -w "TLS $v → %{http_code}\n" "https://$domain/"
+done
+curl --noproxy '*' -I http://127.0.0.1/
+```
+
+### 3. コンテナの起動処理とPID 1
+
+```sh
+grep -E '^(FROM|ENTRYPOINT|CMD)' srcs/requirements/*/Dockerfile
+for service in nginx wordpress mariadb; do
+    dc exec -T "$service" cat /proc/1/comm
+done
+```
+
+Dockerfileはイメージの作り方を定義する。Composeは起動するサービス、接続先、ボリューム、秘密情報を組み合わせる。各起動スクリプトは初期化後に `exec "$@"` でサービス本体に置き換わる。上の順に `nginx`、`php-fpm8.2`、`mariadbd` がPID 1になる。サービスが異常終了したときの再起動方針は `restart: unless-stopped`。
+
+### 4. MariaDBに保存されたページとコメントの確認
+
+[ブラウザでコメントを投稿し、固定ページを編集](USER_DOC.md#site-checks)してから、VM内でMariaDBコンテナのローカルソケットに接続する。
+
+```sh
+dc exec mariadb mariadb -u root wordpress
+```
+
+`MariaDB [wordpress]>` で次を実行する。テスト用の本文を変えた場合は検索語も合わせる。
+
+```sql
+SHOW TABLES;
+SELECT post_title FROM wp_posts
+WHERE post_type = 'page' AND post_content LIKE '%Hello 42%';
+SELECT comment_author, comment_content FROM wp_comments
+WHERE comment_content LIKE '%Review 42%';
+EXIT;
+```
+
+`post_type = 'page'` で固定ページに絞り、編集履歴の `revision` を除く。WordPressは通常の処理に専用のDBユーザーを使う。ここでは管理者としてローカル接続して保存内容を確認している。
+
+### 5. ボリュームの保存先と再起動後の確認
+
+```sh
+docker volume ls
+docker volume inspect inception_mariadb_data inception_wordpress_data
+```
+
+`Mountpoint` を上の[保存先一覧](#data-and-maintenance)と照合する。投稿・コメントはMariaDB、アップロードした画像本体はWordPressのボリュームに残る。NGINXは同じWordPressボリュームを読み取り専用で使う。
+
+VMを再起動し、ログイン後にリポジトリのルートへ戻って `make start` → `make ps` → `make check` の順に実行する。ブラウザで同じページ、コメント、画像を再確認する。永続化の確認中はボリュームを削除する `down -v` を使わない。
+
 ## Bonus implementation
 
 The Makefile combines srcs/docker-compose.yml with srcs/bonus.yml. Each extra service has a Dockerfile in srcs/requirements/bonus. Bonus mode selects the cached WordPress build stage, installs the Redis plugin and generates separate FTP and Redis secrets. The Redis password must be lowercase hexadecimal. Redis holds disposable cache data in memory only. The standard stage disables the plugin on return to mandatory mode. Both modes reuse the same two named volumes.

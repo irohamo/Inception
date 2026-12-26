@@ -10,6 +10,8 @@ Inception runs a WordPress site in a Linux virtual machine. Docker Compose build
 
 On a fresh VM, follow [DEV_DOC.md](DEV_DOC.md) first to configure Docker storage and local name resolution. From the repository root, run `make`, then `make check` and `make check-storage`. Visit [the site](https://skawakam.42.fr). Run `make down` to remove the containers and network while preserving data. See [USER_DOC.md](USER_DOC.md) for login and daily operations.
 
+起動後の確認手順は [起動・構成・DBの確認](DEV_DOC.md#service-checks) と [ブラウザでの動作確認](USER_DOC.md#site-checks) にまとめています。
+
 ## Project description
 
 The Makefile prepares local configuration and runs srcs/docker-compose.yml. Under srcs/requirements, nginx/conf routes PHP requests to wordpress:9000 via FastCGI. The wordpress image includes PHP-FPM, WordPress and WP-CLI. Its startup script waits for a database connection, installs the site if needed and creates a subscriber. The mariadb startup script provisions the application database and grants access to its dedicated account. Only WordPress needs both the site files and database access.

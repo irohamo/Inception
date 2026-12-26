@@ -31,6 +31,23 @@ The initial administrator is siteowner and the subscriber is reader. Read the ap
 
 Database credentials are separate. The database service reads db_root_password.txt and shares db_password.txt with WordPress. Keep the secrets directory with the volume backups. Do not publish it or the TLS private key.
 
+<a id="site-checks"></a>
+## WordPressの動作確認
+
+VMで `make check` が通ったら、次の順にブラウザで確認する。再起動の前後で同じページを見比べられるように、投稿と固定ページのURLを控えておく。
+
+| 操作 | 確認すること |
+| --- | --- |
+| [トップページ](https://skawakam.42.fr/)を開く | ポート番号を入力せずに、インストール済みのWordPressが表示される。自己署名証明書の警告が出たら[証明書の指紋](#access)を照合する。 |
+| [管理画面](https://skawakam.42.fr/wp-admin/)に `siteowner` でログインし、「ユーザー一覧」を開く | `siteowner` は管理者、`reader` は購読者。初期パスワードの場所は[認証情報](#credentials)を参照。 |
+| 管理者でコメントを許可した投稿を公開し、別のプライベートウィンドウで `reader` としてログインする | 投稿に `Review 42` とコメントする。承認待ちなら管理者の「コメント」で承認し、投稿者と本文を確認する。 |
+| 管理者で「固定ページ」から公開済みのページを編集する | 本文に `Hello 42` を追加し、画像をアップロードして挿入する。保存して「固定ページを表示」を開き、本文と画像を確認する。 |
+| [VMの再起動](DEV_DOC.md#service-checks)後に同じURLを再読み込みする | コメント、固定ページの変更、画像が残っている。 |
+
+### ページが開けないとき
+
+VMのリポジトリ直下で `make ps` と `make check` を実行する。`HTTPS 200` が出てブラウザだけ失敗するときは、ブラウザ側の名前解決とVMへの接続経路を確認する。VMの `127.0.0.1` はVM自身を指す。別のPCで開く場合は、そのPCからVMに届くように[接続先を設定する](DEV_DOC.md#prepare-a-dedicated-vm)。
+
 ## Optional services
 
 Start with `make bonus` and allow WordPress to initialize. Use `make bonus-check` to check Redis and service availability. After stopping, use `make bonus` again to resume all eight services. Use `make` to switch back to the three core services.
