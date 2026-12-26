@@ -54,7 +54,6 @@ docker compose -f srcs/docker-compose.yml exec mariadb mariadb -u root
 
 To verify persistence, create a draft and upload an image, run `make down`, then `make` and check both in the dashboard. Avoid `down -v` because it removes named volumes. Back up both volumes with services stopped and save the associated secrets separately. A fresh VM creates a new site unless you restore data. The WordPress image seeds an empty site directory. Rebuilding it alone does not upgrade a populated site.
 
-<a id="service-checks"></a>
 ## サービス構成と動作確認
 
 ### 1. 初回起動とヘルスチェック
@@ -72,7 +71,7 @@ make check-storage
 
 - `make` は [setup.sh](srcs/tools/setup.sh) で不足している設定・パスワード・証明書を生成し、Composeでイメージをビルドして起動する。初回はWordPressのインストール完了を待つ。
 - `make ps` で3サービスが起動し、VM側に公開されるのはNGINXの443番だけ。起動途中でチェックに失敗したら `make logs` で各サービスのログを読む。
-- `make check` でNGINXの設定、WordPressのユーザーと権限、HTTPSの応答を確認する。最後は `HTTPS 200`。ブラウザからの名前解決は[別途確認する](USER_DOC.md#site-checks)。
+- `make check` でNGINXの設定、WordPressのユーザーと権限、HTTPSの応答を確認する。最後は `HTTPS 200`。ブラウザからの名前解決は[別途確認する](USER_DOC.md#wordpressの動作確認)。
 - `make check-storage` で両方の保存先が `/home/skawakam/data/` 配下にあることを確認する。
 
 ### 2. HTTPSリクエストの処理経路
@@ -119,7 +118,7 @@ Dockerfileはイメージの作り方を定義する。Composeは起動するサ
 
 ### 4. MariaDBに保存されたページとコメントの確認
 
-[ブラウザでコメントを投稿し、固定ページを編集](USER_DOC.md#site-checks)してから、VM内でMariaDBコンテナのローカルソケットに接続する。
+[ブラウザでコメントを投稿し、固定ページを編集](USER_DOC.md#wordpressの動作確認)してから、VM内でMariaDBコンテナのローカルソケットに接続する。
 
 ```sh
 dc exec mariadb mariadb -u root wordpress
@@ -160,7 +159,6 @@ docker compose -f srcs/docker-compose.yml -f srcs/bonus.yml ps
 docker compose -f srcs/docker-compose.yml -f srcs/bonus.yml logs --tail 20 redis ftp
 ```
 
-<a id="bonus-checks"></a>
 ### 追加サービスの構成と動作確認
 
 `make bonus` は [基本構成](srcs/docker-compose.yml) に [追加構成](srcs/bonus.yml) を重ねる。WordPressはRedis用のビルド段階に切り替わり、NGINXは[追加ルート](srcs/requirements/nginx/conf/bonus.inc)を読み込む。起動後は `make bonus-check` と[ブラウザでの確認](USER_DOC.md#追加サービスの動作確認)を行う。

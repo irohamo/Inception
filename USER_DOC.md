@@ -31,7 +31,6 @@ The initial administrator is siteowner and the subscriber is reader. Read the ap
 
 Database credentials are separate. The database service reads db_root_password.txt and shares db_password.txt with WordPress. Keep the secrets directory with the volume backups. Do not publish it or the TLS private key.
 
-<a id="site-checks"></a>
 ## WordPressの動作確認
 
 VMで `make check` が通ったら、次の順にブラウザで確認する。再起動の前後で同じページを見比べられるように、投稿と固定ページのURLを控えておく。
@@ -42,7 +41,7 @@ VMで `make check` が通ったら、次の順にブラウザで確認する。�
 | [管理画面](https://skawakam.42.fr/wp-admin/)に `siteowner` でログインし、「ユーザー一覧」を開く | `siteowner` は管理者、`reader` は購読者。初期パスワードの場所は[認証情報](#credentials)を参照。 |
 | 管理者でコメントを許可した投稿を公開し、別のプライベートウィンドウで `reader` としてログインする | 投稿に `Review 42` とコメントする。承認待ちなら管理者の「コメント」で承認し、投稿者と本文を確認する。 |
 | 管理者で「固定ページ」から公開済みのページを編集する | 本文に `Hello 42` を追加し、画像をアップロードして挿入する。保存して「固定ページを表示」を開き、本文と画像を確認する。 |
-| [VMの再起動](DEV_DOC.md#service-checks)後に同じURLを再読み込みする | コメント、固定ページの変更、画像が残っている。 |
+| [VMの再起動](DEV_DOC.md#5-ボリュームの保存先と再起動後の確認)後に同じURLを再読み込みする | コメント、固定ページの変更、画像が残っている。 |
 
 ### ページが開けないとき
 
@@ -68,6 +67,6 @@ VMのリポジトリ直下で `make bonus` → `make ps` → `make bonus-check` 
 | 静的サイト | [Portfolio](https://skawakam.42.fr/portfolio) にプロフィールが表示される。 |
 | Adminer | [Adminer](https://skawakam.42.fr/adminer/) に上記のDBユーザーでログインし、`wp_posts` を開く。WordPressで編集した固定ページのタイトルを探す。 |
 | FTPS | VMから `check.txt` をアップロードし、[アップロードしたファイル](https://skawakam.42.fr/wp-content/uploads/check.txt) を開く。確認後はFTPクライアントでテストファイルを削除する。 |
-| 監視サービス | [Status](https://skawakam.42.fr/status) で7項目がすべて `true` になっている。障害時の表示は[監視の確認手順](DEV_DOC.md#bonus-checks)を参照。 |
+| 監視サービス | [Status](https://skawakam.42.fr/status) で7項目がすべて `true` になっている。障害時の表示は[監視の確認手順](DEV_DOC.md#追加サービスの構成と動作確認)を参照。 |
 
 基本の3サービスへ戻すには `make` を実行する。投稿と画像は両構成で共有される。

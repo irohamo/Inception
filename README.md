@@ -10,7 +10,7 @@ Inception runs a WordPress site in a Linux virtual machine. Docker Compose build
 
 On a fresh VM, follow [DEV_DOC.md](DEV_DOC.md) first to configure Docker storage and local name resolution. From the repository root, run `make`, then `make check` and `make check-storage`. Visit [the site](https://skawakam.42.fr). Run `make down` to remove the containers and network while preserving data. See [USER_DOC.md](USER_DOC.md) for login and daily operations.
 
-起動後の確認手順は [起動・構成・DBの確認](DEV_DOC.md#service-checks) と [ブラウザでの動作確認](USER_DOC.md#site-checks) にまとめています。
+After startup, [check the services and database](DEV_DOC.md#サービス構成と動作確認) and [test WordPress in a browser](USER_DOC.md#wordpressの動作確認). Both walkthroughs are in Japanese.
 
 ## Project description
 
