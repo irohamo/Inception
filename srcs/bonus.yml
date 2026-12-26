@@ -1,0 +1,63 @@
+services:
+  wordpress:
+    secrets: [redis_password]
+    build:
+      target: cached
+    environment:
+      ENABLE_REDIS: "1"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  nginx:
+    environment:
+      ENABLE_BONUS: "1"
+
+  redis:
+    secrets: [redis_password]
+    build: ./requirements/bonus/redis
+    image: redis:inception
+    networks: [inception]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  adminer:
+    build: ./requirements/bonus/adminer
+    image: adminer:inception
+    networks: [inception]
+    restart: unless-stopped
+
+  static:
+    build: ./requirements/bonus/static
+    image: static:inception
+    networks: [inception]
+    restart: unless-stopped
+
+  monitor:
+    build: ./requirements/bonus/monitor
+    image: monitor:inception
+    networks: [inception]
+    restart: unless-stopped
+
+  ftp:
+    build: ./requirements/bonus/ftp
+    image: ftp:inception
+    networks: [inception]
+    restart: unless-stopped
+    volumes:
+      - wordpress_data:/var/www/html
+    ports:
+      - "127.0.0.1:2121:2121"
+      - "127.0.0.1:30000-30005:30000-30005"
+    secrets: [ftp_password, nginx_certificate, nginx_private_key]
+    depends_on: [wordpress]
+
+secrets:
+  redis_password:
+    file: ../secrets/redis_password.txt
+  ftp_password:
+    file: ../secrets/ftp_password.txt
